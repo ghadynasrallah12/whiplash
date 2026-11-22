@@ -154,10 +154,21 @@
   // sound: a tiny dial 'tik' (like scrubbing a timeline on a phone), synthesised (no audio files).
   // Browsers only allow sound after a real click / key / touch, so it wakes up on the first one.
   var ac = null;
-  function unlockSound() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) { /* no audio */ } }
-  ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, unlockSound, { passive: true }); });
+  // Safari only lets audio start inside certain gestures (click / mouseup / touchend / keydown), so unlock on all of them,
+  // and play one silent sample the first time so the context is truly running.
+  var acPrimed = false;
+  function unlockSound() {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state !== 'running') ac.resume();
+      if (!acPrimed) { acPrimed = true; var sb = ac.createBufferSource(); sb.buffer = ac.createBuffer(1, 1, 22050); sb.connect(ac.destination); sb.start(0); }
+    } catch (e) { /* no audio */ }
+  }
+  ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, unlockSound, { passive: true, capture: true }); });
+  // no hover sounds while the page is still coming in (but don't wait for the whole showreel to download)
   var pageReady = document.readyState === 'complete';
   window.addEventListener('load', function () { setTimeout(function () { pageReady = true; }, 300); });
+  setTimeout(function () { pageReady = true; }, 1600);
   var tickBuf = null;
   function tick(dir, vol) {
     if (reduce || !ac || !soundOn || !pageReady) return;   // sound switched off = no hover sounds either; none while the page is still loading
@@ -865,7 +876,10 @@
     var top = (g.wh - g.th) / 2;   // the timeline cut is a little flatter: centred on the clean word
     wm.forEach(function (b, k) {
       var img = b.cut ? wmImg : wmClean, sh = img.naturalHeight / 7, dh = (b.cut ? g.th : g.wh) / 7, y = (b.cut ? top : 0) + k * dh;
-      wmCtx.drawImage(img, 0, k * sh, img.naturalWidth, sh, (g.x0 + b.x) * g.dpr, y * g.dpr, g.ww * g.dpr, dh * g.dpr);
+      // whole device pixels, each strip one pixel taller than its slot: no hairline seams between strips at any window size
+      var y0 = Math.round(y * g.dpr), y1 = Math.round((y + dh) * g.dpr) + (k < 6 ? 1 : 0);
+      var sy0 = Math.floor(k * sh), sy1 = Math.min(img.naturalHeight, Math.ceil((k + 1) * sh) + (k < 6 ? 1 : 0));
+      wmCtx.drawImage(img, 0, sy0, img.naturalWidth, sy1 - sy0, Math.round((g.x0 + b.x) * g.dpr), y0, Math.round(g.ww * g.dpr), y1 - y0);
     });
   }
   window.addEventListener('resize', function () { if (!contact.hidden && wmBuild()) wmPaint(); });
