@@ -47,7 +47,6 @@
     about.classList.toggle('is-settled', name === 'about');
     void about.offsetWidth; about.classList.remove('no-anim');
     resetDetail();
-    if (name === 'about') { coverPlate(); revealPlate(350); }
     drawLogo(name === 'home');
   }
 
@@ -60,8 +59,7 @@
     // the page simply appears once the logo's red covers the screen (same red, so nothing visibly changes)
     setTimeout(function () { setState(SCENES.indexOf('about')); }, 760);
     setTimeout(function () { about.classList.add('is-open'); }, 820);
-    coverPlate();
-    setTimeout(function () { about.classList.add('is-in'); revealPlate(450); chLine(chapter, true); }, 900);
+    setTimeout(function () { about.classList.add('is-in'); }, 900);   // the three panels cut in
     setTimeout(function () { body.classList.remove('is-opening'); drawLogo(false); locked = false; }, 1500);
     setTimeout(function () { about.classList.add('is-settled'); }, 2000);   // entrance done: hovers may now move the words
   }
@@ -188,12 +186,6 @@
       o.connect(og).connect(ac.destination); o.start(t); o.stop(t + .02);
     } catch (e) { /* no audio */ }
   }
-  function chapterFx(i, dir) {
-    var row = chTrack && chTrack.children[i]; if (!row) return;
-    scramble(row.querySelector('.ch__t > span'), CHAPTERS[i].title);
-    tick(dir || 1, .6);
-  }
-
   // ---------- About chapters ----------
   // Fallback content; the dashboard (About) replaces it.
   var CHAPTERS = [
@@ -202,185 +194,8 @@
     { title: 'Services',  caption: 'Edit · Colour · VFX · Sound', image_url: 'assets/work-1.jpg', line: 'We fix it\n*in post.*' },
   ];
   var LINES = {}; CHAPTERS.forEach(function (c) { LINES[c.title.toLowerCase()] = c.line; });   // used when the dashboard has no line yet
-  var chapter = 0, chTrack, chImg = document.getElementById('ch-img'), chCap = document.getElementById('ch-cap'), plate = document.querySelector('.plate');
+  var chapter = 0;
   function two(n) { return (n < 10 ? '0' : '') + n; }
-
-  // ---------- the photo's lock: red blocks over a black-and-white photo, cracked open like a safe ----------
-  // Locked: a blocky red pattern sits over the photo. Then a scan line sweeps down, the blocks it passes
-  // start running codes, and they break open one by one (a dial click each) until the photo is clear.
-  var cubes = document.getElementById('cubes'), COLS = 8, ROWS = 10, CELLS = COLS * ROWS, lockTimers = [], codeT = 0;
-  for (var q = 0; q < CELLS; q++) { var cell = document.createElement('i'); cell.appendChild(document.createElement('b')); cubes.appendChild(cell); }
-  var scan = document.createElement('span'); scan.className = 'plate__scan'; cubes.appendChild(scan);
-  function lockLater(fn, ms) { lockTimers.push(setTimeout(fn, ms)); }
-  function clearLock() { lockTimers.forEach(clearTimeout); lockTimers = []; clearInterval(codeT); cubes.classList.remove('is-scanning'); }
-  // a blocky pattern: smooth noise thresholded on the grid, so the red forms clusters rather than confetti
-  function pattern() {
-    var p = [], a = Math.random() * 6, b = Math.random() * 6, c = Math.random() * 6;
-    for (var r = 0; r < ROWS; r++) for (var k = 0; k < COLS; k++) {
-      var v = Math.sin(k * 2.2 + a) + Math.sin(r * 1.8 + b) + .8 * Math.sin((k - r) * 1.3 + c) + (Math.random() - .5) * .8;
-      p.push(v > .2);
-    }
-    return p;
-  }
-  function cellAt(n) { return cubes.children[n]; }
-  // stop a reveal mid-way: photo fully open, caption back to normal, no more sounds
-  function stopLock() {
-    clearLock(); revealId++;
-    for (var n = 0; n < CELLS; n++) { var c = cellAt(n); c.className = ''; c.firstChild.textContent = ''; }
-    var ch = CHAPTERS[chapter]; if (ch) chCap.textContent = '[' + two(chapter + 1) + '] ' + ch.title + (ch.caption ? ' — ' + ch.caption : '');
-  }
-  // everything red (used while the picture underneath is swapped)
-  function coverPlate() {
-    clearLock(); revealId++;
-    for (var n = 0; n < CELLS; n++) { var c = cellAt(n); c.className = 'is-red'; c.firstChild.textContent = ''; }
-  }
-  var HEX = '0123456789ABCDEF';
-  function code() { return HEX[(Math.random() * 16) | 0] + HEX[(Math.random() * 16) | 0]; }
-  var revealId = 0;
-  function revealPlate(wait) {
-    clearLock();
-    var id = ++revealId;
-    var go = function () {
-      if (id !== revealId) return;   // a newer reveal has started since
-      var cells = []; for (var n = 0; n < CELLS; n++) cells.push(cellAt(n));
-      if (reduce) { cells.forEach(function (c) { c.className = ''; }); return; }
-      // 1) locked: only the pattern stays red
-      var p = pattern();
-      cells.forEach(function (c, n) { c.className = p[n] ? 'is-red' : ''; c.firstChild.textContent = ''; });
-      var red = cells.filter(function (c, n) { return p[n]; });
-      var cap = chCap.textContent, total = red.length, opened = 0, HOLD = 650, SCAN = 750;
-      // 2) scan: blocks start running codes as the line passes them
-      lockLater(function () {
-        cubes.classList.add('is-scanning'); lockClick(.5, 1);
-        red.forEach(function (c) { var row = Math.floor(cells.indexOf(c) / COLS); lockLater(function () { c.classList.add('is-code'); }, row / ROWS * SCAN); });
-        codeT = setInterval(function () { red.forEach(function (c) { if (c.classList.contains('is-code') && !c.classList.contains('is-open')) c.firstChild.textContent = code(); }); }, 55);
-      }, HOLD);
-      // 3) brute force: blocks crack open one by one, top to bottom with some chance in it
-      var order = red.map(function (c) { return { c: c, k: Math.floor(cells.indexOf(c) / COLS) + Math.random() * 4 }; }).sort(function (x, y) { return x.k - y.k; });
-      var start = HOLD + SCAN * .55, step = Math.max(14, Math.min(34, 1100 / Math.max(total, 1)));
-      order.forEach(function (o, n) {
-        lockLater(function () {
-          o.c.classList.add('is-open'); opened++;
-          if (n % 2 === 0) lockClick(.35 + Math.random() * .25, 1 + Math.random() * .3);
-          chCap.textContent = 'Unlocking ' + Math.round(opened / total * 100) + '%';
-        }, start + n * step + Math.random() * step);
-      });
-      // 4) open: one heavy click, the caption decodes back
-      lockLater(function () {
-        clearInterval(codeT); cubes.classList.remove('is-scanning');
-        cells.forEach(function (c) { c.className = ''; });
-        lockClunk(); scramble(chCap, cap, null, 1);
-      }, start + total * step + step + 260);
-    };
-    // wait for the picture itself, so nothing unlocks over an empty box
-    var ready = chImg.complete || !chImg.getAttribute('src') ? Promise.resolve() : new Promise(function (r) { chImg.addEventListener('load', r, { once: true }); chImg.addEventListener('error', r, { once: true }); setTimeout(r, 4000); });
-    ready.then(function () { if (id === revealId) lockLater(go, wait || 0); });
-  }
-  // sounds of the lock: dial clicks and the bolt (silent when Sound is off)
-  var lastLockClick = 0;
-  function lockAudible() { return SCENES[current] === 'about' && !detailOpen && !about.hidden; }
-  function lockClick(vol, pitch) {
-    if (reduce || !ac || !soundOn || ac.state !== 'running' || !lockAudible()) return;
-    var now = performance.now(); if (now - lastLockClick < 22) return; lastLockClick = now;
-    try {
-      var t = ac.currentTime, len = Math.floor(ac.sampleRate * .012), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
-      for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
-      var src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain();
-      src.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = 2400 * pitch; bp.Q.value = 6; g.gain.value = .9 * vol;
-      src.connect(bp).connect(g).connect(ac.destination); src.start(t);
-      var o = ac.createOscillator(), og = ac.createGain();
-      o.type = 'square'; o.frequency.value = 3600 * pitch; og.gain.setValueAtTime(.04 * vol, t); og.gain.exponentialRampToValueAtTime(.0001, t + .01);
-      o.connect(og).connect(ac.destination); o.start(t); o.stop(t + .012);
-    } catch (e) { /* no audio */ }
-  }
-  function lockClunk() {   // the lock opening: a light double tick (no low "bub" any more)
-    if (reduce || !ac || !soundOn || ac.state !== 'running' || !lockAudible()) return;
-    lockClick(.7, 1.1); setTimeout(function () { if (lockAudible()) lockClick(.5, 1.25); }, 55);
-  }
-
-
-  function renderChapters() {
-    var box = document.getElementById('chapters'); box.textContent = '';
-    chTrack = document.createElement('div'); chTrack.className = 'chapters__track'; box.appendChild(chTrack);
-    document.getElementById('ch-count').textContent = CHAPTERS.length;
-    CHAPTERS.forEach(function (c, i) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'ch'; b.setAttribute('role', 'tab'); b.style.setProperty('--i', i);
-      var n = document.createElement('span'); n.className = 'ch__n'; n.textContent = '[' + two(i + 1) + ']';
-      var t = document.createElement('span'); t.className = 'ch__t'; var w = document.createElement('span'); w.textContent = c.title; t.appendChild(w);
-      b.appendChild(n); b.appendChild(t);
-      b.addEventListener('pointerenter', function (e) { if (e.pointerType !== 'mouse' || !about.classList.contains('is-settled')) return; b.classList.add('is-hover'); setChapter(i); chapterFx(i); });   // nothing until the page has fully come in
-      b.addEventListener('pointerleave', function () { b.classList.remove('is-hover'); });
-      b.addEventListener('click', function (e) {
-        if (pageOf(i)) return openDetail(i);
-        setChapter(i); if (e.detail && !b.classList.contains('is-hover')) chapterFx(i);
-      });
-      b.addEventListener('focus', function () { if (!detailOpen) setChapter(i); });
-      chTrack.appendChild(b);
-    });
-    chapter = Math.min(chapter, CHAPTERS.length - 1);
-    setChapter(chapter, true);
-  }
-  var swapT;
-  function setChapter(i, instant) {
-    if (!CHAPTERS.length || (detailOpen && !instant)) return;
-    var same = i === chapter && !instant; chapter = i;
-    var c = CHAPTERS[i], rows = chTrack.children;
-    for (var k = 0; k < rows.length; k++) rows[k].setAttribute('aria-selected', String(k === i));
-    // three rows are visible: slide only when the picked one would fall outside them
-    var first = Math.max(0, Math.min(CHAPTERS.length - 3, i - 2));
-    chTrack.style.transform = 'translateY(calc(var(--pitch) * ' + -first + '))';
-    if (same) return;
-    chLine(i);
-    var fill = function () {
-      chImg.src = c.image_url || ''; chImg.alt = c.title; chImg.style.visibility = c.image_url ? '' : 'hidden';
-      chCap.textContent = '[' + two(i + 1) + '] ' + c.title + (c.caption ? ' — ' + c.caption : '');
-    };
-    clearTimeout(swapT);
-    if (instant) { fill(); coverPlate(); if (about.classList.contains('is-in')) revealPlate(150); return; }
-    coverPlate();                                   // cubes snap back over the old picture…
-    swapT = setTimeout(function () { fill(); revealPlate(60); }, 260);   // …and blaze off the new one
-  }
-  // ---------- the chapter's line beside the picture: typed out, a few words in white ----------
-  // In the dashboard the line is plain text: Enter = new line, *stars* = white words.
-  var chMeta = document.getElementById('chline-meta'), chText = document.getElementById('chline-text');
-  var scrubHead = document.getElementById('scrub-head'), typeT = 0, lineAt = -1;
-  var TCS = ['00:00:08:12', '00:00:17:04', '00:00:26:00'];
-  function chTc(i) { if (TCS[i]) return TCS[i]; var s = 26 + (i - 2) * 9; return '00:00:' + two(s % 60) + ':' + two((i * 7) % 25); }
-  (function buildRuler() {   // the ruler's ticks: a long one every fifth
-    var r = document.getElementById('scrub'), f = document.createDocumentFragment();
-    for (var k = 0; k <= 50; k++) { var t = document.createElement('b'); t.style.left = (k * 2) + '%'; if (k % 5 === 0) t.className = 'is-long'; f.appendChild(t); }
-    r.insertBefore(f, scrubHead);
-  })();
-  function chLine(i, now) {
-    if (!CHAPTERS.length || i === lineAt && !now) return;
-    lineAt = i;
-    var c = CHAPTERS[i], line = c.line || LINES[(c.title || '').toLowerCase()] || '';
-    chMeta.textContent = '— Chapter ' + two(i + 1) + ' · ' + c.title + ' · ' + chTc(i);
-    scrubHead.style.left = ((i + 0.5) / CHAPTERS.length * 100) + '%';
-    // build the words, every letter hidden, then type them in with a block cursor at the end
-    clearInterval(typeT); chText.textContent = '';
-    var chars = [], hi = false;
-    line.split('\n').forEach(function (row, r) {
-      if (r) chText.appendChild(document.createElement('br'));
-      row.split(/(\*)/).forEach(function (part) {
-        if (part === '*') { hi = !hi; return; }
-        for (var k = 0; k < part.length; k++) {
-          var sp = document.createElement('span'); sp.textContent = part[k]; sp.className = hi ? 'is-hi' : ''; sp.style.visibility = 'hidden';
-          chText.appendChild(sp); chars.push(sp);
-        }
-      });
-    });
-    var cur = document.createElement('i'); cur.className = 'chline__cur'; chText.appendChild(cur);
-    if (reduce || !chars.length) { chars.forEach(function (sp) { sp.style.visibility = ''; }); return; }
-    var n = 0, step = Math.max(12, Math.min(34, 900 / chars.length));
-    chars[0].parentNode.insertBefore(cur, chars[0]);
-    typeT = setInterval(function () {
-      var sp = chars[n++]; sp.style.visibility = ''; sp.parentNode.insertBefore(cur, sp.nextSibling);
-      if (n >= chars.length) clearInterval(typeT);
-    }, step);
-  }
-
-  renderChapters();
 
   // ---------- chapter page: History timeline ----------
   // Fallback dates; the dashboard (About → History timeline) replaces them.
@@ -507,6 +322,92 @@
     later(function () { svc.classList.add('is-settled'); }, reduce ? 0 : 1900);
   }
   function resetServices() { svc.classList.remove('is-settled'); svcVideo.pause(); }
+
+  // ---------- About = three panels: History, Services, Team ----------
+  // Not the same size (Services is the big one). Each has its own colours: History black & white,
+  // Services black & red, Team black, red & the Projects blue. Hovering one: its title slowly shrinks
+  // into the corner and what's in it shows behind (the dates / the crafts / the team's faces).
+  // Clicking opens its page.
+  var SECT = [
+    { key: 'history',  title: 'History',  page: 'timeline' },
+    { key: 'services', title: 'Services', page: 'services' },
+    { key: 'team',     title: 'Team',     page: 'team' },
+  ];
+  // Fallback team; the dashboard (About → Team) replaces it.
+  var TEAM = [
+    { name: 'Name Surname', role: 'Founder · Editor',  photo_url: 'assets/work-3.jpg' },
+    { name: 'Name Surname', role: 'Founder · Editor',  photo_url: 'assets/work-6.jpg' },
+    { name: 'Name Surname', role: 'Colourist',         photo_url: 'assets/work-11.jpg' },
+    { name: 'Name Surname', role: 'Sound designer',    photo_url: 'assets/work-9.jpg' },
+    { name: 'Name Surname', role: 'VFX artist',        photo_url: 'assets/work-12.jpg' },
+  ];
+  var board = document.getElementById('board');
+  function chapterOf(key) { return CHAPTERS.filter(function (c) { return String(c.title).toLowerCase() === key; })[0] || {}; }
+  function renderBoard() {
+    if (!board) return;
+    var h = chapterOf('history'), sv = chapterOf('services');
+    // History: a black-and-white photo; behind the title, the dates
+    var hImg = board.querySelector('.bd--history .bd__bg img'); hImg.src = h.image_url || 'assets/work-7.jpg';
+    board.querySelector('.bd--history .bd__cap').textContent = h.caption || 'Since 20XX';
+    var hBox = board.querySelector('.bd--history .bd__content'); hBox.textContent = '';
+    MILESTONES.forEach(function (m, i) {
+      var r = el('span', 'bd__row'); r.style.setProperty('--i', i);
+      r.appendChild(el('b', '', m.year)); r.appendChild(el('span', '', m.title)); hBox.appendChild(r);
+    });
+    // Services: black with a red block; behind the title, the crafts
+    board.querySelector('.bd--services .bd__cap').textContent = sv.caption || CRAFTS.slice(0, 4).map(function (c) { return c.name; }).join(' · ');
+    var sBox = board.querySelector('.bd--services .bd__content'); sBox.textContent = '';
+    CRAFTS.forEach(function (c, i) {
+      var r = el('span', 'bd__craft'); r.style.setProperty('--i', i);
+      r.appendChild(el('i', '', '[' + two(i + 1) + ']')); r.appendChild(el('b', '', c.name)); r.appendChild(el('span', '', c.line)); sBox.appendChild(r);
+    });
+    // Team: the Projects blue with red; behind the title, the faces
+    board.querySelector('.bd--team .bd__cap').textContent = TEAM.length + (TEAM.length === 1 ? ' person' : ' people');
+    var tBox = board.querySelector('.bd--team .bd__content'); tBox.textContent = '';
+    TEAM.forEach(function (m, i) {
+      var f = el('span', 'bd__face'); f.style.setProperty('--i', i);
+      var ph = el('span', 'bd__ph'); if (m.photo_url) { var im = el('img'); im.alt = ''; im.loading = 'lazy'; im.src = m.photo_url; ph.appendChild(im); }
+      f.appendChild(ph); f.appendChild(el('b', '', m.name)); f.appendChild(el('span', '', m.role)); tBox.appendChild(f);
+    });
+    renderTeam();
+  }
+  // the Services panel plays the reel inside its red block while it's hovered
+  var bdVideo = null;
+  function boardHover(sec, on) {
+    if (sec === 'services') {
+      bdVideo = bdVideo || board.querySelector('.bd--services video');
+      if (on) { var src = reelSrc(); if (bdVideo.getAttribute('src') !== src) bdVideo.src = src; bdVideo.play().catch(function () {}); }
+      else bdVideo.pause();
+    }
+  }
+  if (board) [].forEach.call(board.querySelectorAll('.bd'), function (b) {
+    var i = +b.dataset.sec;
+    b.addEventListener('pointerenter', function (e) {
+      if (e.pointerType !== 'mouse' || !about.classList.contains('is-settled') || detailOpen) return;
+      b.classList.add('is-hover'); boardHover(SECT[i].key, true); tick(1, .5);
+    });
+    b.addEventListener('pointerleave', function () { b.classList.remove('is-hover'); boardHover(SECT[i].key, false); });
+    b.addEventListener('focus', function () { if (!detailOpen) b.classList.add('is-hover'); });
+    b.addEventListener('blur', function () { b.classList.remove('is-hover'); });
+    b.addEventListener('click', function () { b.classList.remove('is-hover'); boardHover(SECT[i].key, false); openDetail(i); });
+  });
+  function boardRest() { if (board) [].forEach.call(board.querySelectorAll('.bd'), function (b) { b.classList.remove('is-hover'); }); if (bdVideo) bdVideo.pause(); }
+
+  // ---------- Team page: the people, one card each ----------
+  var teamEl = document.getElementById('team'), teamGrid = document.getElementById('team-grid');
+  function renderTeam() {
+    if (!teamGrid) return;
+    teamGrid.textContent = '';
+    teamGrid.style.setProperty('--n', TEAM.length);
+    TEAM.forEach(function (m, i) {
+      var li = el('li', 'team__p'); li.style.setProperty('--i', i);
+      var ph = el('span', 'team__ph'); if (m.photo_url) { var im = el('img'); im.alt = m.name; im.loading = 'lazy'; im.src = m.photo_url; ph.appendChild(im); }
+      li.appendChild(ph); li.appendChild(el('span', 'team__n', '[' + two(i + 1) + ']')); li.appendChild(el('b', 'team__name', m.name)); li.appendChild(el('span', 'team__role', m.role));
+      teamGrid.appendChild(li);
+    });
+  }
+  function playTeam() { teamEl.classList.remove('is-settled'); later(function () { teamEl.classList.add('is-settled'); }, reduce ? 0 : 1400); }
+  renderBoard();
 
   // ---------- Before / after ----------
   var tryEl = document.getElementById('try'), tryStage = document.getElementById('try-stage'), trySplit = document.getElementById('try-split');
@@ -661,27 +562,24 @@
   window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && tryOpen) closeTry(false); }, true);
 
   // ---------- chapter pages: shared open / switch / close ----------
-  var PAGES = { timeline: hist, map: mapEl, services: svc }, det = null, dfoot = document.getElementById('dfoot');
-  function pageOf(i) {
-    var c = CHAPTERS[i]; if (!c) return '';
-    return c.page || ({ history: 'timeline', countries: 'map', services: 'services' })[String(c.title).toLowerCase()] || '';
-  }
+  var PAGES = { timeline: hist, services: svc, team: teamEl }, det = null, dfoot = document.getElementById('dfoot');
+  function pageOf(i) { return SECT[i] ? SECT[i].page : ''; }
   function fillFoot(i) {
     var back = document.getElementById('hist-back'), next = document.getElementById('hist-next'), box = document.getElementById('hist-chapters');
-    back.textContent = i > 0 ? '← ' + CHAPTERS[i - 1].title : '← [02] About';
+    back.textContent = i > 0 ? '← ' + SECT[i - 1].title : '← [02] About';
     back.onclick = function () { closeDetail(i > 0 ? i - 1 : null); };
     box.textContent = '';
-    CHAPTERS.forEach(function (c, k) {
+    SECT.forEach(function (c, k) {
       var b = el('button', '', '[' + two(k + 1) + '] ' + c.title); b.type = 'button';
       if (k === i) b.setAttribute('aria-current', 'true'); else b.addEventListener('click', function () { closeDetail(k); });
       box.appendChild(b);
     });
-    var nx = (i + 1) % CHAPTERS.length;
-    next.hidden = CHAPTERS.length < 2; next.textContent = CHAPTERS[nx].title + ' →';
+    var nx = (i + 1) % SECT.length;
+    next.textContent = SECT[nx].title + ' →';
     next.onclick = function () { closeDetail(nx); };
   }
   function hidePages() {
-    [hist, mapEl, svc].forEach(function (p) { p.hidden = true; p.classList.remove('is-in', 'is-out'); });
+    [hist, mapEl, svc, teamEl].forEach(function (p) { p.hidden = true; p.classList.remove('is-in', 'is-out', 'is-settled'); });
     resetServices(); body.classList.remove('is-dark');
     tlHead.classList.remove('is-on');
     [].forEach.call(tlItems.children, function (li) { li.classList.remove('is-on'); });
@@ -690,30 +588,25 @@
   function showPage(i) {
     var kind = pageOf(i); det = PAGES[kind]; chapter = i;
     about.dataset.detail = kind; fillFoot(i);
-    body.classList.toggle('is-dark', kind === 'services');
+    body.classList.toggle('is-dark', kind === 'services' || kind === 'team');
     if (kind === 'timeline') {
       document.getElementById('hist-n').textContent = '[' + two(i + 1) + ']';
-      document.getElementById('hist-word').textContent = CHAPTERS[i].title;
-      document.getElementById('hist-crumb').textContent = '[' + two(i + 1) + '] ' + CHAPTERS[i].title;
+      document.getElementById('hist-word').textContent = SECT[i].title;
+      document.getElementById('hist-crumb').textContent = '[' + two(i + 1) + '] ' + SECT[i].title;
     }
+    about.scrollTop = 0;   // (phones: the panels scroll)
     det.hidden = false; void det.offsetWidth;
     about.classList.add('is-detail-on'); det.classList.add('is-in'); dfoot.classList.add('is-in');
-    if (kind === 'timeline') playTimeline(); else if (kind === 'services') playServices(); else playMap();
+    if (kind === 'timeline') playTimeline(); else if (kind === 'services') playServices(); else playTeam();
   }
   function openDetail(i) {
     if (locked || !pageOf(i)) return;
     if (detailOpen) return switchDetail(i);
-    stopLock();
     detailOpen = true; histTimers.forEach(clearTimeout); histTimers = [];
-    setChapter(i, true);
-    var stays = pageOf(i) === 'timeline';            // History keeps its word as the page title; on the other pages every word leaves
-    for (var k = 0; k < chTrack.children.length; k++) chTrack.children[k].classList.toggle('is-picked', stays && k === i);
-    chTrack.children[i].classList.remove('is-hover');
-    var word = chTrack.children[i].querySelector('.ch__t > span'); clearInterval(scTimers.get(word)); word.textContent = CHAPTERS[i].title;   // stop any letter shuffle mid-way
-    if (stays) chTrack.style.transform = 'translateY(calc(var(--pitch) * ' + -i + '))';     // the picked word rides up to the first row
-    about.classList.add('is-detail');
+    boardRest();
+    about.classList.add('is-detail');                  // the panels leave…
     tick(1, .6);
-    later(function () { showPage(i); }, reduce ? 0 : 620);
+    later(function () { showPage(i); }, reduce ? 0 : 520);   // …and the section's page comes in
   }
   // from one chapter page straight to another
   function switchDetail(i) {
@@ -749,7 +642,6 @@
     histTimers.forEach(clearTimeout); histTimers = []; detailOpen = false; det = null;
     hidePages(); dfoot.classList.remove('is-in');
     about.classList.remove('is-detail', 'is-detail-on'); delete about.dataset.detail;
-    if (chTrack) { [].forEach.call(chTrack.children, function (r) { r.classList.remove('is-picked'); }); setChapter(chapter, true); }
   }
   // leave a chapter page: to another chapter's page if it has one, otherwise back to the chapter list
   function closeDetail(to) {
@@ -760,7 +652,6 @@
     setTimeout(function () {
       if (to != null) chapter = to;
       resetDetail();
-      coverPlate(); revealPlate(200);
     }, reduce ? 0 : 360);
   }
 
@@ -814,14 +705,17 @@
       var d = document.querySelector('meta[name=description]'); if (d && map['seo.description']) d.content = map['seo.description'];
     }).catch(function () { /* keep the words already in the page */ });
     rest('chapters?select=*&order=position').then(function (rows) {
-      if (rows.length) { CHAPTERS = rows; lineAt = -1; renderChapters(); }
+      if (rows.length) { CHAPTERS = rows; renderBoard(); }
     }).catch(function () { /* table not there yet: keep the built-in chapters */ });
     rest('crafts?select=name,line,video_url&order=position').then(function (rows) {
-      if (rows.length) { CRAFTS = rows; renderCrafts(); }
+      if (rows.length) { CRAFTS = rows; renderCrafts(); renderBoard(); }
     }).catch(function () { /* keep the built-in crafts */ });
     rest('milestones?select=year,title,line&order=position').then(function (rows) {
-      if (rows.length) { MILESTONES = rows; renderTimeline(); }
+      if (rows.length) { MILESTONES = rows; renderTimeline(); renderBoard(); }
     }).catch(function () { /* keep the built-in dates */ });
+    rest('team?select=name,role,photo_url&order=position').then(function (rows) {
+      if (rows.length) { TEAM = rows; renderBoard(); }
+    }).catch(function () { /* table not there yet: keep the built-in team */ });
     // projects with a client and a date become clips on the Clients timeline (their folder = the track)
     if (window.WL_CLIENTS) Promise.all([rest('projects?select=*&published=eq.true&order=position'), rest('categories?select=*&order=position')])
       .then(function (r) { window.WL_CLIENTS.load(r[0], r[1]); }).catch(function () { /* keep the built-in timeline */ });

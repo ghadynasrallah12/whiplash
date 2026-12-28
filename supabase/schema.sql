@@ -106,6 +106,15 @@ create table if not exists public.crafts (
   video_url text not null default ''
 );
 
+-- About → Team: the people (name, role, portrait)
+create table if not exists public.team (
+  id        uuid primary key default gen_random_uuid(),
+  position  int  not null default 0,
+  name      text not null,
+  role      text not null default '',
+  photo_url text not null default ''
+);
+
 create table if not exists public.texts (
   key        text primary key,                   -- "about.lead1"
   group_name text not null,                      -- "About"
@@ -130,6 +139,7 @@ alter table public.texts      enable row level security;
 alter table public.chapters   enable row level security;
 alter table public.milestones enable row level security;
 alter table public.crafts     enable row level security;
+alter table public.team       enable row level security;
 
 drop policy if exists "editors read"     on public.editors;
 create policy "editors read" on public.editors for select using (public.is_editor());
@@ -169,6 +179,11 @@ drop policy if exists "public read"  on public.crafts;
 drop policy if exists "editor write" on public.crafts;
 create policy "public read"  on public.crafts for select using (true);
 create policy "editor write" on public.crafts for all using (public.is_editor()) with check (public.is_editor());
+
+drop policy if exists "public read"  on public.team;
+drop policy if exists "editor write" on public.team;
+create policy "public read"  on public.team for select using (true);
+create policy "editor write" on public.team for all using (public.is_editor()) with check (public.is_editor());
 
 -- ---------- Uploaded images and clips ----------
 -- One public bucket: anyone can view a file by its link, only editors can add / replace / delete.

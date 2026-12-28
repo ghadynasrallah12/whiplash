@@ -89,6 +89,7 @@
         projects: P.map((p, i) => ({ id: 'p-' + i, position: i + 1, name: p[0], type: p[1], category_id: cat(p[2]), description: 'Driven by sound design as much as image, we shape a complete sensory experience; where audio and visuals work seamlessly and land deeply, memorably and with impact.', thumb_url: '../assets/' + p[3] + '.jpg', video_url: i === 0 ? '../assets/hero.mp4' : '', film_link: 'https://vimeo.com/', logo_url: '', award_url: '', credits: cr, is_hero: i === 0, published: i !== 9 })),
         chapters: [['History', 'Since 20XX', 'work-7', 'It all started\nwith *two editors.*'], ['Countries', 'Beirut · Dubai · KSA', 'work-5', 'From Lebanon to *the world,*\nand from the world back to Lebanon.'], ['Services', 'Edit · Colour · VFX · Sound', 'work-1', 'We fix it\n*in post.*']].map((c, i) => ({ id: 'ch-' + i, position: i + 1, title: c[0], caption: c[1], image_url: '../assets/' + c[2] + '.jpg', line: c[3] })),
         milestones: [['Founded in Beirut', 'Two editors, one room, one deadline.'], ['First global brand', 'The cut that put us on the map.'], ['Colour & sound in-house', 'Every craft under one roof.'], ['Dubai', 'A second home for the studio.'], ['KSA', 'Cutting for the Kingdom.'], ['Now', 'Still obsessed with the frame.']].map((m, i, all) => ({ id: 'ms-' + i, position: i + 1, year: i === all.length - 1 ? '2026' : '20XX', title: m[0], line: m[1] })),
+        team: [['Founder · Editor', 'work-3'], ['Founder · Editor', 'work-6'], ['Colourist', 'work-11'], ['Sound designer', 'work-9'], ['VFX artist', 'work-12']].map((m, i) => ({ id: 'tm-' + i, position: i + 1, name: 'Name Surname', role: m[0], photo_url: '../assets/' + m[1] + '.jpg' })),
         crafts: [['Edit', 'The cut, the rhythm, the story.'], ['Colour', 'The grade that sets the mood.'], ['VFX', "What wasn't there on set."], ['Sound', 'Design, mix and music.'], ['Online', 'Finishing and delivery.'], ['Motion', 'Titles, type and movement.']].map((c, i) => ({ id: 'cr-' + i, position: i + 1, name: c[0], line: c[1], video_url: '' })),
         clients: ['Sample Client', 'Another Brand', 'Agency Name'].map((name, i) => ({ id: 'c-' + i, position: i + 1, name, logo_url: '', website: '' })),
         texts: [
@@ -120,7 +121,8 @@
     try { db = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch (e) { db = seed(); }
     if (!db.chapters) db.chapters = seed().chapters;
     if (!db.milestones) db.milestones = seed().milestones;
-    if (!db.crafts) db.crafts = seed().crafts;   // demo data saved before the About page existed
+    if (!db.crafts) db.crafts = seed().crafts;
+    if (!db.team) db.team = seed().team;   // demo data saved before the About page existed
     const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('This browser is out of demo storage. Use smaller images.', true); } };
     const wait = (v) => new Promise((r) => setTimeout(() => r(v), 120));
     const shrink = (file) => new Promise((res, rej) => {   // keep demo images small enough for localStorage
@@ -133,7 +135,7 @@
       async signIn(email) { db.session = { id: 'me', email: email || 'you@whiplash.demo', name: 'You', role: 'owner' }; db.editors[0].email = db.session.email; persist(); return wait(db.session); },
       async signOut() { db.session = null; persist(); },
       async setPassword() { return wait(); },
-      async loadAll() { return wait(JSON.parse(JSON.stringify({ projects: db.projects, categories: db.categories, clients: db.clients, chapters: db.chapters, milestones: db.milestones, crafts: db.crafts, texts: db.texts, editors: db.editors }))); },
+      async loadAll() { return wait(JSON.parse(JSON.stringify({ projects: db.projects, categories: db.categories, clients: db.clients, chapters: db.chapters, milestones: db.milestones, crafts: db.crafts, team: db.team, texts: db.texts, editors: db.editors }))); },
       async save(table, row) { const r = { ...row }; if (!r.id) { r.id = uid(); db[table].push(r); } else db[table] = db[table].map((x) => (x.id === r.id ? r : x)); persist(); return wait(r); },
       async patch(table, id, fields) { db[table] = db[table].map((x) => (x.id === id ? { ...x, ...fields } : x)); persist(); },
       async remove(table, id) { db[table] = db[table].filter((x) => x.id !== id); if (table === 'categories') db.projects.forEach((p) => { if (p.category_id === id) p.category_id = null; }); persist(); return wait(); },
@@ -180,10 +182,11 @@
         const chapters = await sb.from('chapters').select('*').order('position');
         const milestones = await sb.from('milestones').select('*').order('position');
         const crafts = await sb.from('crafts').select('*').order('position');
+        const team = await sb.from('team').select('*').order('position');
         const [projects, categories, clients, texts, editors] = await Promise.all([
           sb.from('projects').select('*').order('position'), sb.from('categories').select('*').order('position'),
           sb.from('clients').select('*').order('position'), sb.from('texts').select('*').order('position'), sb.from('editors').select('*').order('created_at')]);
-        return { projects: ok(projects), categories: ok(categories), clients: ok(clients), chapters: chapters.error ? null : chapters.data, milestones: milestones.error ? null : milestones.data, crafts: crafts.error ? null : crafts.data, texts: ok(texts), editors: ok(editors) };
+        return { projects: ok(projects), categories: ok(categories), clients: ok(clients), chapters: chapters.error ? null : chapters.data, milestones: milestones.error ? null : milestones.data, crafts: crafts.error ? null : crafts.data, team: team.error ? null : team.data, texts: ok(texts), editors: ok(editors) };
       },
       async save(table, row) {
         const { id, created_at, updated_at, ...fields } = row;
@@ -220,7 +223,7 @@
   }
 
   const api = LIVE ? liveApi() : demoApi();
-  const S = { user: null, view: 'projects', q: '', cat: '', projects: [], categories: [], clients: [], chapters: [], milestones: [], crafts: [], texts: [], editors: [] };
+  const S = { user: null, view: 'projects', q: '', cat: '', projects: [], categories: [], clients: [], chapters: [], milestones: [], crafts: [], team: [], texts: [], editors: [] };
 
   // =========================================================
   // UI PIECES
@@ -540,11 +543,12 @@
     if (!all.length) list.append(h('div', { class: 'empty' }, h('h3', null, 'No chapters yet'), 'Each chapter is one big word on the About page, with a picture and a small caption.', h('br'), h('button', { class: 'btn btn--red', onclick: () => editChapter() }, 'New chapter')));
     sortable(list, 'chapters', '.item');
     return [
-      h('div', { class: 'head' }, h('div', null, h('h1', null, 'About'), h('p', null, 'The chapters on the About page, in this order. Visitors pick one to see its picture.')),
+      h('div', { class: 'head' }, h('div', null, h('h1', null, 'About'), h('p', null, 'The About page is three panels: History, Services and Team. The History chapter\'s picture fills the History panel, and each chapter\'s small line shows in its panel\'s corner.')),
         h('div', { class: 'head__actions' }, h('button', { class: 'btn btn--red', onclick: () => editChapter() }, 'New chapter'))),
       list,
       timelineBlock(),
-      craftsBlock()];
+      craftsBlock(),
+      teamBlock()];
   }
   // the dates on the History page
   function timelineBlock() {
@@ -566,7 +570,7 @@
   }
   // the crafts on the Services page
   function craftsBlock() {
-    const head = (extra) => h('div', { class: 'head', style: 'margin-top:56px' }, h('div', null, h('h2', { style: 'font:700 30px/1 var(--display);letter-spacing:-.025em' }, 'Services'), h('p', null, 'The crafts listed on the Services page, and the buttons on the before/after page. Hovering a craft plays its clip inside the Whiplash mark. Without a clip, a moment of the homepage film is used.')), extra);
+    const head = (extra) => h('div', { class: 'head', style: 'margin-top:56px' }, h('div', null, h('h2', { style: 'font:700 30px/1 var(--display);letter-spacing:-.025em' }, 'Services'), h('p', null, 'The crafts on the Services panel and the Services page. Hovering a craft plays its clip inside the Whiplash mark. Without a clip, a moment of the homepage film is used.')), extra);
     if (S.crafts === null) return h('div', null, head(), h('div', { class: 'list' }, h('div', { class: 'empty' }, h('h3', null, 'One setup step is missing'), 'Run supabase/schema.sql again in the Supabase SQL Editor, then reload this page.')));
     const all = S.crafts.slice().sort(byPos);
     const list = h('div', { class: 'list' });
@@ -581,6 +585,50 @@
     if (!all.length) list.append(h('div', { class: 'empty' }, h('h3', null, 'No crafts yet'), 'Add the first service the studio offers.'));
     sortable(list, 'crafts', '.item');
     return h('div', null, head(h('div', { class: 'head__actions' }, h('button', { class: 'btn', onclick: () => editCraft() }, 'New craft'))), list);
+  }
+  // the people on the Team panel and the Team page
+  function teamBlock() {
+    const head = (extra) => h('div', { class: 'head', style: 'margin-top:56px' }, h('div', null, h('h2', { style: 'font:700 30px/1 var(--display);letter-spacing:-.025em' }, 'Team'), h('p', null, 'The people shown when a visitor hovers Team, and on the Team page. Portrait photos work best; the site shows them black and white.')), extra);
+    if (S.team === null) return h('div', null, head(), h('div', { class: 'list' }, h('div', { class: 'empty' }, h('h3', null, 'One setup step is missing'), 'Run supabase/schema.sql again in the Supabase SQL Editor, then reload this page. Until then the site shows placeholder people.')));
+    const all = S.team.slice().sort(byPos);
+    const list = h('div', { class: 'list' });
+    all.forEach((m, i) => list.append(h('div', { class: 'item', 'data-id': m.id, draggable: true },
+      h('span', { class: 'grip', html: ICON.grip, title: 'Drag to reorder' }),
+      h('span', { class: 'item__n' }, pad2(i + 1)),
+      h('div', { class: 'item__thumb', style: m.photo_url ? 'background-image:url("' + encodeURI(m.photo_url).replace(/"/g, '%22') + '")' : '' }),
+      h('button', { class: 'item__main', onclick: () => editPerson(m) }, h('span', { class: 'item__name' }, m.name), h('div', { class: 'item__meta' }, m.role)),
+      h('span'),
+      h('div', { class: 'item__acts' },
+        h('button', { class: 'icon-btn move', 'aria-label': 'Move up', html: ICON.up, disabled: i === 0, onclick: () => nudge('team', m.id, -1) }),
+        h('button', { class: 'icon-btn move', 'aria-label': 'Move down', html: ICON.down, disabled: i === all.length - 1, onclick: () => nudge('team', m.id, 1) }),
+        h('button', { class: 'icon-btn', 'aria-label': 'Edit ' + m.name, html: ICON.edit, onclick: () => editPerson(m) })))));
+    if (!all.length) list.append(h('div', { class: 'empty' }, h('h3', null, 'No people yet'), 'Add the first person in the team.'));
+    sortable(list, 'team', '.item');
+    return h('div', null, head(h('div', { class: 'head__actions' }, h('button', { class: 'btn', onclick: () => editPerson() }, 'New person'))), list);
+  }
+  function editPerson(m) {
+    const isNew = !m; m = m || { name: '', role: '', photo_url: '' };
+    const name = h('input', { type: 'text', value: m.name, placeholder: 'Full name' });
+    const role = h('input', { type: 'text', value: m.role, placeholder: 'Founder · Editor' });
+    const photo = mediaField({ label: 'Photo', kind: 'image', folder: 'team', value: m.photo_url, hint: 'A portrait (taller than wide). Shown black and white.' });
+    openSheet({
+      title: isNew ? 'New person' : 'Edit person',
+      build(body) { body.append(field('Name', name), field('Role', role, 'Short, e.g. Editor, Colourist, Producer.'), photo); },
+      footer(foot, ctl) {
+        const save = h('button', { class: 'btn btn--red', onclick: async () => {
+          if (!name.value.trim()) { name.focus(); return toast('Give the person a name.', true); }
+          if (photo.busy) return toast('Wait for the upload to finish.', true);
+          save.disabled = true;
+          try { const row = { ...m, name: name.value.trim(), role: role.value.trim(), photo_url: photo.get() }; if (isNew) row.position = S.team.length + 1;
+            const saved = await api.save('team', row); if (isNew) S.team.push(saved); else S.team = S.team.map((x) => (x.id === saved.id ? saved : x));
+            ctl.clean(); ctl.close(); render(); toast(isNew ? 'Person added' : 'Person saved'); } catch (e) { fail(e); save.disabled = false; }
+        } }, 'Save person');
+        foot.append(isNew ? h('span') : h('button', { class: 'btn btn--danger', onclick: async () => {
+          if (!await confirmBox({ title: 'Remove "' + m.name + '"?', body: 'They disappear from the Team panel and page.', yes: 'Remove person', danger: true })) return;
+          try { await api.remove('team', m.id); S.team = S.team.filter((x) => x.id !== m.id); ctl.clean(); ctl.close(); render(); toast('Person removed'); } catch (e) { fail(e); }
+        } }, 'Delete'), h('div', null, h('button', { class: 'btn', onclick: ctl.tryClose }, 'Cancel'), save));
+      },
+    });
   }
   function editCraft(c) {
     const isNew = !c; c = c || { name: '', line: '', video_url: '' };

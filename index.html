@@ -52,23 +52,31 @@
 
   <!-- [02] About: a red page the logo floods open. Chapters come from the dashboard (About). -->
   <section class="about" id="about" aria-labelledby="nav-about" hidden>
-    <div class="about__list">
-      <p class="about__sub"><span>[02] About — </span><span id="ch-count">5</span> chapters</p>
-      <div class="chapters" id="chapters" role="tablist" aria-label="Chapters"></div>
-      <figure class="plate">
-        <div class="plate__img"><img id="ch-img" src="" alt=""></div>
-        <div class="plate__cubes" id="cubes" aria-hidden="true"></div>   <!-- red blocks lock the photo, then crack open -->
-        <figcaption id="ch-cap"></figcaption>
-      </figure>
-      <!-- the chosen chapter's line, typed out beside the picture, and a timeline ruler with the playhead on that chapter -->
-      <div class="chline" id="chline" aria-live="polite">
-        <p class="chline__meta" id="chline-meta"></p>
-        <p class="chline__text" id="chline-text"></p>
-      </div>
-      <div class="scrub" id="scrub" aria-hidden="true"><i class="scrub__head" id="scrub-head"></i></div>
-      <a class="about__back" href="#home" data-go="home">← [01] Home</a>
-      <span class="about__hint">Pick a chapter</span>
+    <!-- About: three panels of different sizes. Hover one: its title shrinks into the corner and what's in it shows behind. Click: its page. -->
+    <div class="board" id="board">
+      <button class="bd bd--history" type="button" data-sec="0" style="--k:0" aria-label="History">
+        <span class="bd__bg"><img src="assets/work-7.jpg" alt=""></span>
+        <span class="bd__content" aria-hidden="true"></span>
+        <span class="bd__n">[01]</span><span class="bd__cap"></span>
+        <span class="bd__t"><span>History</span></span>
+      </button>
+      <button class="bd bd--services" type="button" data-sec="1" style="--k:1" aria-label="Services">
+        <span class="bd__bg"><i class="bd__block"><video muted loop playsinline preload="none"></video></i></span>
+        <span class="bd__content" aria-hidden="true"></span>
+        <span class="bd__n">[02]</span><span class="bd__cap"></span>
+        <span class="bd__t"><span>Services</span></span>
+      </button>
+      <button class="bd bd--team" type="button" data-sec="2" style="--k:2" aria-label="Team">
+        <span class="bd__bg"><i class="bd__stripe"></i></span>
+        <span class="bd__content" aria-hidden="true"></span>
+        <span class="bd__n">[03]</span><span class="bd__cap"></span>
+        <span class="bd__t"><span>Team</span></span>
+      </button>
     </div>
+    <i class="crop crop--tl bd-crop" aria-hidden="true"></i><i class="crop crop--tr bd-crop" aria-hidden="true"></i>
+    <i class="crop crop--bl bd-crop" aria-hidden="true"></i><i class="crop crop--br bd-crop" aria-hidden="true"></i>
+    <a class="about__back" href="#home" data-go="home">← [01] Home</a>
+    <span class="about__hint">Hover a section · Click to open it</span>
 
     <!-- A chapter's own page. History = a timeline: the playhead runs along it and each date cuts in as it passes. -->
     <div class="hist" id="hist" hidden>
@@ -106,10 +114,16 @@
         <figcaption id="svc-cap"></figcaption>
       </figure>
       <p class="svc__head"><span class="svc__ln"><span data-text="services.head1">Six crafts.</span></span><span class="svc__ln svc__ln--red"><span data-text="services.head2">One room.</span></span></p>
-      <button class="svc__try" id="svc-try" type="button">
+      <button class="svc__try" id="svc-try" type="button" hidden>
         <span class="svc__tryicon" aria-hidden="true"><svg viewBox="0 0 40 16"><path d="M0 8l12-8v16zM40 8l-12-8v16z"/></svg></span>
         <span class="svc__trytext"><span data-text="services.try1">Before / after</span><b data-text="services.try2">Drag the cut yourself</b></span>
       </button>
+    </div>
+
+    <!-- Team: the people, one card each (dashboard → About → Team) -->
+    <div class="team" id="team" hidden>
+      <p class="team__head"><span class="svc__ln"><span data-text="team.head1">The people</span></span><span class="svc__ln svc__ln--red"><span data-text="team.head2">behind the cut.</span></span></p>
+      <ol class="team__grid" id="team-grid"></ol>
     </div>
 
     <!-- shared footer of the chapter pages: previous · all chapters · next -->
