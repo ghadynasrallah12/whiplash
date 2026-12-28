@@ -342,12 +342,12 @@
     { name: 'Name Surname', role: 'VFX artist',        photo_url: 'assets/work-12.jpg' },
   ];
   var board = document.getElementById('board');
+  body.classList.add('about-board');   // the nav is white over the panels (dark on the red section pages)
   function chapterOf(key) { return CHAPTERS.filter(function (c) { return String(c.title).toLowerCase() === key; })[0] || {}; }
   function renderBoard() {
     if (!board) return;
     var h = chapterOf('history'), sv = chapterOf('services');
     // History: a black-and-white photo; behind the title, the dates
-    var hImg = board.querySelector('.bd--history .bd__bg img'); hImg.src = h.image_url || 'assets/work-7.jpg';
     board.querySelector('.bd--history .bd__cap').textContent = h.caption || 'Since 20XX';
     var hBox = board.querySelector('.bd--history .bd__content'); hBox.textContent = '';
     MILESTONES.forEach(function (m, i) {
@@ -604,6 +604,7 @@
     if (detailOpen) return switchDetail(i);
     detailOpen = true; histTimers.forEach(clearTimeout); histTimers = [];
     boardRest();
+    body.classList.remove('about-board');
     about.classList.add('is-detail');                  // the panels leave…
     tick(1, .6);
     later(function () { showPage(i); }, reduce ? 0 : 520);   // …and the section's page comes in
@@ -641,7 +642,7 @@
   function resetDetail() {
     histTimers.forEach(clearTimeout); histTimers = []; detailOpen = false; det = null;
     hidePages(); dfoot.classList.remove('is-in');
-    about.classList.remove('is-detail', 'is-detail-on'); delete about.dataset.detail;
+    about.classList.remove('is-detail', 'is-detail-on'); delete about.dataset.detail; body.classList.add('about-board');
   }
   // leave a chapter page: to another chapter's page if it has one, otherwise back to the chapter list
   function closeDetail(to) {

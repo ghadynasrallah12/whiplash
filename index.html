@@ -55,13 +55,13 @@
     <!-- About: three panels of different sizes. Hover one: its title shrinks into the corner and what's in it shows behind. Click: its page. -->
     <div class="board" id="board">
       <button class="bd bd--history" type="button" data-sec="0" style="--k:0" aria-label="History">
-        <span class="bd__bg"><img src="assets/work-7.jpg" alt=""></span>
+        <span class="bd__bg"></span>
         <span class="bd__content" aria-hidden="true"></span>
         <span class="bd__n">[01]</span><span class="bd__cap"></span>
         <span class="bd__t"><span>History</span></span>
       </button>
       <button class="bd bd--services" type="button" data-sec="1" style="--k:1" aria-label="Services">
-        <span class="bd__bg"><i class="bd__block"><video muted loop playsinline preload="none"></video></i></span>
+        <span class="bd__bg"><video muted loop playsinline preload="none"></video></span>
         <span class="bd__content" aria-hidden="true"></span>
         <span class="bd__n">[02]</span><span class="bd__cap"></span>
         <span class="bd__t"><span>Services</span></span>
@@ -73,10 +73,6 @@
         <span class="bd__t"><span>Team</span></span>
       </button>
     </div>
-    <i class="crop crop--tl bd-crop" aria-hidden="true"></i><i class="crop crop--tr bd-crop" aria-hidden="true"></i>
-    <i class="crop crop--bl bd-crop" aria-hidden="true"></i><i class="crop crop--br bd-crop" aria-hidden="true"></i>
-    <a class="about__back" href="#home" data-go="home">← [01] Home</a>
-    <span class="about__hint">Hover a section · Click to open it</span>
 
     <!-- A chapter's own page. History = a timeline: the playhead runs along it and each date cuts in as it passes. -->
     <div class="hist" id="hist" hidden>
