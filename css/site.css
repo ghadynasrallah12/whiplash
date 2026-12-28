@@ -385,7 +385,8 @@ body[data-scene=contact] .nav a:hover, body[data-scene=contact] .nav a[aria-curr
 .contact.is-solid .contact__shut { visibility: hidden; }
 
 .contact:not(.is-content) .wm { visibility: hidden; }   /* the word only appears once the dark page is in */
-.wm { position: absolute; left: 0; top: 13.97vh; width: 100vw; height: calc(93vw / 6.69); display: block; }
+.wm { position: absolute; left: 0; top: 13.97vh; width: 100vw; height: calc(93vw / 6.69); display: block; opacity: 0; transition: opacity .9s ease .1s; }
+.contact.is-content .wm { opacity: 1; }   /* the plain wordmark: it simply fades in, no strips, no cuts */
 
 .cta { position: absolute; margin: 0; left: var(--ax); top: 53.6vh; font-weight: 500; font-size: min(8.1vw, 14.4vh); line-height: .99; letter-spacing: -.015em; text-transform: uppercase; }
 .cta em { font-style: normal; color: var(--red); }
@@ -402,16 +403,19 @@ body[data-scene=contact] .nav a:hover, body[data-scene=contact] .nav a[aria-curr
 .contact.is-content .offices li { opacity: 1; transform: none; }
 .contact.is-content .offices li::before, .contact.is-content .offices li:first-child::after { transform: none; }
 .offices__c { color: var(--red); font-size: var(--ui); font-weight: 500; letter-spacing: .05em; text-transform: uppercase; }
-.offices__a { font-size: clamp(14px, 1vw, 24px); font-weight: 500; }
+.offices__a, .reach__v { font-size: clamp(14px, 1vw, 24px); font-weight: 500; }
+.reach__v { justify-self: start; padding: 6px 0; color: #fff; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; transition: color .2s; }
+.reach li:hover .reach__v, .reach li:hover .offices__t { color: var(--red); }
+.reach li { cursor: pointer; }
+.reach #mail.is-copied + .offices__t, .reach .offices__t.is-copied { color: #fff; }
 .offices__t { font-size: var(--ui); color: #8a8a92; letter-spacing: .05em; font-variant-numeric: tabular-nums; }
 
 .cfoot { position: absolute; left: var(--ax); right: var(--ax); top: 94.6vh; display: flex; align-items: center; gap: 2.2vw; font-size: var(--ui); font-weight: 500; letter-spacing: .05em; text-transform: uppercase; line-height: 1; opacity: 0; transition: opacity .5s 1.05s; }
 .contact.is-content .cfoot { opacity: 1; }
 .cfoot a, .cfoot button { padding: 6px 0; color: inherit; }
 .cfoot a:hover { color: var(--red); }
-.cfoot__mail { color: var(--red) !important; text-align: left; }
-.cfoot__mail:hover #mail-hint { color: #fff; }
-.cfoot__mail.is-copied #mail-hint { color: #fff; }
+.cfoot__city { color: #8a8a92; }
+.cfoot__city b { font-weight: 500; color: #fff; margin-left: .5em; font-variant-numeric: tabular-nums; }
 .cfoot__c { margin-left: auto; }
 .contact.is-closing .cta, .contact.is-closing .offices, .contact.is-closing .cfoot, .contact.is-closing .wm { opacity: 0; transition: opacity .2s; }
 
@@ -445,7 +449,6 @@ body.no-trans .frame, body.no-trans .stage > *, body.no-trans .stage::after, bod
 @media (max-width: 760px) { .hcur { display: none; } }
 body[data-scene=home]:not(.is-theater) .frame { cursor: none; }
 body.is-theater .frame { cursor: none; }
-body.reel-hover .ring { opacity: 0 !important; }
 
 .frame { z-index: 2; transition: top .95s cubic-bezier(.7, 0, .2, 1), left .95s cubic-bezier(.7, 0, .2, 1), right .95s cubic-bezier(.7, 0, .2, 1), bottom .95s cubic-bezier(.7, 0, .2, 1), box-shadow .9s; }
 .reel { transition: filter 1s ease .2s; }
@@ -474,10 +477,6 @@ body.is-theater .theater:hover ~ * { cursor: auto; }
 @media (max-width: 760px) { body.is-theater .frame { top: 12vh; bottom: 12vh; left: 0; right: 0; } .reelcur { display: none; } }
 @media (hover: none) { .reelcur { display: none; } }
 
-/* ---------- Cursor ring (trails the pointer; real cursor stays) ---------- */
-.ring { position: fixed; left: 0; top: 0; will-change: transform; width: 30px; height: 30px; margin: -15px 0 0 -15px; border: 1.5px solid var(--ink); border-radius: 50%; pointer-events: none; z-index: 9; opacity: 0; transition: opacity .2s, width .2s, height .2s, margin .2s; }
-.ring.is-on { opacity: 1; }
-.ring.is-big { width: 52px; height: 52px; margin: -26px 0 0 -26px; }
 
 /* ---------- Phone ---------- */
 @media (max-width: 760px) {
@@ -492,7 +491,6 @@ body.is-theater .theater:hover ~ * { cursor: auto; }
   .foot { height: auto; padding: 0; left: var(--mx); right: auto; }
   .foot--l { bottom: 46px; }
   .foot--r { bottom: 22px; }
-  .ring { display: none; }
 }
 @media (max-width: 760px) {
   :root { --ax: 18px; --row: 11.4vw; }
@@ -557,10 +555,8 @@ body.is-theater .theater:hover ~ * { cursor: auto; }
   .offices { position: relative; left: 0; right: 0; top: 0; margin: 28px 18px 0; }
   .offices li { grid-template-columns: 80px 1fr auto; height: 46px; }
   .cfoot { position: relative; left: 0; right: 0; top: 0; margin: 34px 18px 28px; flex-wrap: wrap; gap: 14px 22px; }
-  .cfoot__mail { flex-basis: 100%; }
   .cfoot__c { margin-left: 0; }
 }
-@media (hover: none) { .ring { display: none; } }
 @media (prefers-reduced-motion: reduce) { .rec i { animation: none; } .about, .about *, .about *::after { transition-duration: .01ms !important; transition-delay: 0s !important; } }
 
 /* ---------- [03] Clients: the editing timeline ---------- */

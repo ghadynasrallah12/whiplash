@@ -105,16 +105,11 @@
           { key: 'services.try2', group_name: 'About: Services page', label: 'Before/after button, main text', kind: 'short', position: 4, value: 'Drag the cut yourself' },
           { key: 'try.line', group_name: 'About: Services page', label: 'Sentence on the before/after page', kind: 'long', position: 5, value: "We don't just finish films. We finish the story." },
           { key: 'contact.email', group_name: 'Contact', label: 'Email', kind: 'short', position: 1, value: '' },
-          { key: 'contact.phone', group_name: 'Contact', label: 'Phone', kind: 'short', position: 2, value: '' },
-          { key: 'contact.address', group_name: 'Contact', label: 'Address', kind: 'long', position: 3, value: '' },
           { key: 'contact.instagram', group_name: 'Contact', label: 'Instagram link', kind: 'short', position: 4, value: '' },
           { key: 'contact.vimeo', group_name: 'Contact', label: 'Vimeo link', kind: 'short', position: 5, value: '' },
           { key: 'contact.head1', group_name: 'Contact', label: 'Headline, first word', kind: 'short', position: 6, value: "Let's" },
           { key: 'contact.head2', group_name: 'Contact', label: 'Headline, red word', kind: 'short', position: 7, value: 'cut' },
           { key: 'contact.head3', group_name: 'Contact', label: 'Headline, second line', kind: 'short', position: 8, value: 'something.' },
-          { key: 'contact.beirut', group_name: 'Contact', label: 'Beirut address', kind: 'short', position: 9, value: 'Address line' },
-          { key: 'contact.dubai', group_name: 'Contact', label: 'Dubai address', kind: 'short', position: 10, value: 'Address line' },
-          { key: 'contact.ksa', group_name: 'Contact', label: 'KSA address', kind: 'short', position: 11, value: 'Address line' },
           { key: 'seo.title', group_name: 'Search and sharing', label: 'Site title', kind: 'short', position: 1, value: 'Whiplash' },
           { key: 'seo.description', group_name: 'Search and sharing', label: 'Description shown on Google', kind: 'long', position: 2, value: 'Whiplash — post-production studio.' },
         ],
@@ -522,7 +517,7 @@
     return [
       h('div', { class: 'head' }, h('div', null, h('h1', null, 'Homepage'), h('p', null, 'The film in the homepage frame. Leave it empty to use the clip of the project marked "Homepage film".'))),
       h('section', { class: 'block' }, h('h2', null, 'Showreel'), h('div', null, clip, poster, h('div', null, save))),
-      h('section', { class: 'block' }, h('h2', null, 'Words'), h('div', null, h('p', { class: 'note' }, 'The line under the film and the label next to the timecode are under Page texts → Home.'), h('div', null, h('button', { class: 'btn', onclick: () => go('texts') }, 'Open Page texts'))))];
+      h('section', { class: 'block' }, h('h2', null, 'Words'), h('div', null, h('p', { class: 'note' }, 'The line under the film is under Page texts → Home.'), h('div', null, h('button', { class: 'btn', onclick: () => go('texts') }, 'Open Page texts'))))];
   }
 
   // ---------- About chapters ----------
@@ -661,6 +656,8 @@
   }
 
   // ---------- Page texts ----------
+  // no longer on the site: phone numbers and address lines (Contact shows email, Instagram and Vimeo); the Showreel label is gone from Home
+  const HIDDEN_TEXTS = ['contact.phone', 'contact.address', 'contact.beirut', 'contact.dubai', 'contact.ksa', 'home.reel_label'];
   function viewTexts() {
     const ORDER = ['Home', 'About', 'About: Countries page', 'About: Services page', 'Clients', 'Projects', 'Team', 'Contact', 'Search and sharing'];
     const groups = [...new Set(S.texts.filter((t) => t.group_name !== 'Homepage media').map((t) => t.group_name))].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
@@ -677,7 +674,7 @@
     return [
       h('div', { class: 'head' }, h('div', null, h('h1', null, 'Page texts'), h('p', null, 'The words on the site. Edit, then save. Changes go live right away.'))),
       groups.map((g) => h('section', { class: 'block' }, h('h2', null, g), h('div', null,
-        S.texts.filter((t) => t.group_name === g).sort(byPos).map((t) => { const el = t.kind === 'short' ? h('input', { type: 'text', value: t.value, oninput: check }) : h('textarea', { value: t.value, rows: 3, oninput: check }); inputs[t.key] = el; return field(t.label, el); })))),
+        S.texts.filter((t) => t.group_name === g && !HIDDEN_TEXTS.includes(t.key)).sort(byPos).map((t) => { const el = t.kind === 'short' ? h('input', { type: 'text', value: t.value, oninput: check }) : h('textarea', { value: t.value, rows: 3, oninput: check }); inputs[t.key] = el; return field(t.label, el); })))),
       bar];
   }
 

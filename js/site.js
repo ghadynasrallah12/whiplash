@@ -107,7 +107,6 @@
   document.querySelectorAll('[data-go]').forEach(function (a) {
     a.addEventListener('click', function (e) { e.preventDefault(); cutTo(SCENES.indexOf(a.dataset.go)); });
   });
-  document.getElementById('next').addEventListener('click', function () { cutTo(current === SCENES.length - 1 ? 0 : current + 1); });
 
   // one "step" forward/back = the next / previous page, on every page (chapters on About are picked by hover or click)
   function step(dir) { if (!locked) cutTo(current + dir); }
@@ -793,22 +792,11 @@
     requestAnimationFrame(tick);
   })();
 
-  // ---------- cursor ring ----------
-  var ring = document.querySelector('.ring'), rx = 0, ry = 0, mx = 0, my = 0, seen = false;
-  window.addEventListener('pointermove', function (e) {
-    if (e.pointerType === 'touch') return;
-    mx = e.clientX; my = e.clientY;
-    if (!seen) { seen = true; rx = mx; ry = my; ring.classList.add('is-on'); }
-    var big = !!e.target.closest('a,button'); if (big !== ringBig) { ringBig = big; ring.classList.toggle('is-big', big); }
-    if (!ringRaf) ringRaf = requestAnimationFrame(follow);
-  }, { passive: true });
-  document.addEventListener('pointerleave', function () { ring.classList.remove('is-on'); seen = false; });
-  // follows with a little lag; stops working once it has caught up
-  var ringBig = false, ringRaf = 0;
-  function follow() {
-    rx += (mx - rx) * 0.14; ry += (my - ry) * 0.14;
-    ring.style.transform = 'translate3d(' + rx.toFixed(1) + 'px,' + ry.toFixed(1) + 'px,0)';
-    ringRaf = Math.abs(mx - rx) + Math.abs(my - ry) > .3 ? requestAnimationFrame(follow) : 0;
+  // a link's words from its address: instagram.com/whiplash → @whiplash, vimeo.com/whiplash → vimeo.com/whiplash
+  function handleOf(el, url) {
+    var m = String(url).replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '').split('?')[0], parts = m.split('/');
+    if (parts.length < 2 || !parts[1]) return;
+    el.textContent = /instagram/i.test(parts[0]) ? '@' + parts[1] : m;
   }
 
   // ---------- content from the dashboard ----------
@@ -820,7 +808,7 @@
     rest('texts?select=key,value').then(function (rows) {
       var map = {}; rows.forEach(function (r) { map[r.key] = r.value; });
       document.querySelectorAll('[data-text]').forEach(function (el) { var v = map[el.dataset.text]; if (v) el.textContent = v; });
-      document.querySelectorAll('[data-href]').forEach(function (el) { var v = map[el.dataset.href]; if (v) el.href = v; });
+      document.querySelectorAll('[data-href]').forEach(function (el) { var v = map[el.dataset.href]; if (v) { el.href = v; if (el.hasAttribute('data-handle')) handleOf(el, v); } });
       if (map['home.reel']) { reelFromDash = true; if (map['home.poster']) reel.poster = map['home.poster']; reel.src = map['home.reel']; reel.play().catch(function () {}); }
       if (map['seo.title']) document.title = map['seo.title'];
       var d = document.querySelector('meta[name=description]'); if (d && map['seo.description']) d.content = map['seo.description'];
@@ -873,6 +861,10 @@
   function wmPaint() {
     var g = wmGeo; if (!g.W || !wmImg.naturalWidth || !wmClean.naturalWidth) return;
     wmCtx.setTransform(1, 0, 0, 1, 0, 0); wmCtx.clearRect(0, 0, wmCanvas.width, wmCanvas.height);
+    // at rest (always, now): the clean wordmark drawn in one piece, so there are no strip edges at all
+    if (wm.every(function (b) { return !b.cut && Math.abs(b.x) < .01; })) {
+      wmCtx.drawImage(wmClean, Math.round(g.x0 * g.dpr), 0, Math.round(g.ww * g.dpr), Math.round(g.wh * g.dpr)); return;
+    }
     var top = (g.wh - g.th) / 2;   // the timeline cut is a little flatter: centred on the clean word
     wm.forEach(function (b, k) {
       var img = b.cut ? wmImg : wmClean, sh = img.naturalHeight / 7, dh = (b.cut ? g.th : g.wh) / 7, y = (b.cut ? top : 0) + k * dh;
@@ -926,15 +918,10 @@
     wmBuild();
     wm.forEach(function (b, k) {
       b.settled = false; b.fast = false;
-      if (instant || reduce) { b.x = b.target = b.rest; b.settled = true; return; }
-      b.x = b.target = (k % 2 ? 1 : -1) * (wmGeo.W || innerWidth) * (1.05 + k * .05);
-      contactT.push(setTimeout(function () { b.target = b.rest; }, 380 + k * 70));      // strip by strip, from alternating sides
-      contactT.push(setTimeout(function () { b.settled = true; }, 1500 + k * 70));
+      b.x = b.target = b.rest; b.settled = true;      // the plain wordmark, exactly as designed: it just fades in (CSS)
     });
-    wmPaint();
-    if (!wmRaf) wmRaf = requestAnimationFrame(wmLoop);
     wm.forEach(function (b) { b.cut = false; });
-    wmGlitch();
+    wmPaint();
   }
   function contactClear() { contactT.forEach(clearTimeout); contactT = []; }
   function contactSnap(on) {
@@ -972,11 +959,15 @@
   }
   setInterval(function () { if (!contact.hidden) paintTimes(); }, 15000);
   document.getElementById('year').textContent = new Date().getFullYear();
+  // a whole row of the contact list is clickable, not just its words
+  [].forEach.call(document.querySelectorAll('.reach li'), function (li) {
+    li.addEventListener('click', function (e) { if (e.target.closest('a, button')) return; var t = li.querySelector('a, button'); if (t) t.click(); });
+  });
   // email: click to copy
   var mail = document.getElementById('mail'), mailHint = document.getElementById('mail-hint'), mailT;
   mail.addEventListener('click', function () {
     var addr = document.getElementById('mail-addr').textContent.trim();
-    var ok = function () { mail.classList.add('is-copied'); mailHint.textContent = '— Copied'; tick(1, .5); clearTimeout(mailT); mailT = setTimeout(function () { mail.classList.remove('is-copied'); mailHint.textContent = '— Click to copy'; }, 1800); };
+    var ok = function () { mail.classList.add('is-copied'); mailHint.textContent = 'Copied'; tick(1, .5); clearTimeout(mailT); mailT = setTimeout(function () { mail.classList.remove('is-copied'); mailHint.textContent = 'Copy'; }, 1800); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(addr).then(ok, function () { location.href = 'mailto:' + addr; });
     else location.href = 'mailto:' + addr;
   });
@@ -1011,17 +1002,15 @@
   }
 
   // Razor: an edit playhead across the reel with the timecode under it; click = the film opens and starts from there
-  var rzLine = hcRazor.querySelector('.rz-line'), rzTag = hcRazor.querySelector('.rz-tag'), rzTc = hcRazor.querySelector('.rz-tc'), rzAt = 0;
+  var rzLine = hcRazor.querySelector('.rz-line'), rzTag = hcRazor.querySelector('.rz-tag');
   function reelLen() { return reel.duration && isFinite(reel.duration) ? reel.duration : 0; }
   function rzFrame() {
     if (!frRect) return;
     hy += (rcMy - hy) * .3;
-    var r = frRect, x = Math.max(r.left, Math.min(r.right - 1, rcMx)), f = (x - r.left) / r.width;
+    var r = frRect, x = Math.max(r.left, Math.min(r.right - 1, rcMx));
     rzLine.style.transform = 'translate(' + x.toFixed(1) + 'px,' + r.top.toFixed(1) + 'px)'; rzLine.style.height = r.height + 'px';
     var w = rzTag.offsetWidth, flip = x + w + 20 > r.right;
     rzTag.style.transform = 'translate(' + (flip ? x - w : x).toFixed(1) + 'px,' + Math.max(r.top + 12, Math.min(r.bottom - 34, hy - 11)).toFixed(1) + 'px)';
-    var tt = f * (reelLen() || 60), ss = Math.floor(tt);
-    rzAt = f; rzTc.textContent = '00:' + two(Math.floor(ss / 60)) + ':' + two(ss % 60) + ':' + two(Math.floor((tt % 1) * 25));
   }
   function setHover(on) {
     if (on === hcOn) return;
@@ -1031,7 +1020,7 @@
   }
   function hcFire() {
     razorSound();
-    var len = reelLen(); if (len) { try { reel.currentTime = rzAt * len; } catch (e) { /* not seekable yet */ } }   // the film starts where you cut
+    try { reel.currentTime = 0; } catch (e) { /* not seekable yet */ }   // "Click to watch": the showreel from the start
     hc.style.transition = 'none'; setHover(false); void hc.offsetWidth; hc.style.transition = '';   // the playhead goes at once
     enterTheater(true);
   }

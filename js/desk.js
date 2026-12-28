@@ -65,18 +65,21 @@
   var homeBtn = el('button', 'mb__home', '← Home'); homeBtn.type = 'button';
   var menus = el('nav', 'mb__menus');
   var clock = el('span', 'mb__clock');
-  mb.appendChild(logo); mb.appendChild(el('span', 'mb__app', 'Whiplash')); mb.appendChild(homeBtn); mb.appendChild(menus); mb.appendChild(clock);
+  var appBtn = el('button', 'mb__app'); appBtn.type = 'button'; appBtn.title = 'Home'; appBtn.appendChild(logo); appBtn.appendChild(document.createTextNode('Whiplash'));   // the Whiplash "apple menu": takes you home
+  mb.appendChild(appBtn); mb.appendChild(homeBtn); mb.appendChild(menus); mb.appendChild(clock);
   desk.appendChild(mb);
 
   var deskIconWrap = el('div', 'desk__icon');
   var rootIcon = icon('Projects', 'is-red'); deskIconWrap.appendChild(rootIcon); desk.appendChild(deskIconWrap);   // the desktop folder is Whiplash red
-  var hint = el('p', 'desk__hint', touch ? 'Tap the folder to open it' : 'Double-click the folder to open it'); desk.appendChild(hint);
 
   // PROJECTS window
   var rootWin = el('section', 'win win--root'); rootWin.hidden = true; rootWin.setAttribute('aria-label', 'Projects');
   var rootBar = el('div', 'win__bar'); var rootCount = el('span', 'win__count');
   rootBar.appendChild(lights(function () { closeWin(rootWin, rootIcon); }, function () { closeWin(rootWin, null); }, function () { rootWin.classList.toggle('is-max'); }));
   rootBar.appendChild(el('span', 'win__title', 'Projects')); rootBar.appendChild(rootCount);
+  var rSearch = el('label', 'fd__search'); var rIn = el('input'); rIn.type = 'search'; rIn.placeholder = 'Search all projects'; rIn.setAttribute('aria-label', 'Search all projects');
+  var rIco = svg('<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/>'); rIco.setAttribute('viewBox', '0 0 16 16'); rSearch.appendChild(rIco); rSearch.appendChild(rIn);
+  rootBar.appendChild(rSearch);
   var rootGrid = el('div', 'root__grid');
   rootWin.appendChild(rootBar); rootWin.appendChild(rootGrid); desk.appendChild(rootWin);
 
@@ -92,7 +95,7 @@
   var vIcons = el('button'); vIcons.type = 'button'; vIcons.setAttribute('aria-label', 'Show as icons'); vIcons.appendChild(svg('<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>')); vIcons.firstChild.setAttribute('viewBox', '0 0 16 16');
   var vList = el('button'); vList.type = 'button'; vList.setAttribute('aria-label', 'Show as list'); vList.appendChild(svg('<path d="M5 4h9M5 8h9M5 12h9M2 4h.01M2 8h.01M2 12h.01"/>')); vList.firstChild.setAttribute('viewBox', '0 0 16 16');
   views.appendChild(vIcons); views.appendChild(vList);
-  var search = el('label', 'fd__search'); var sIn = el('input'); sIn.type = 'search'; sIn.placeholder = 'Search'; sIn.setAttribute('aria-label', 'Search projects');
+  var search = el('label', 'fd__search'); var sIn = el('input'); sIn.type = 'search'; sIn.placeholder = 'Search all projects'; sIn.setAttribute('aria-label', 'Search projects');
   var sIco = svg('<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/>'); sIco.setAttribute('viewBox', '0 0 16 16'); search.appendChild(sIco); search.appendChild(sIn);
   fdBar.appendChild(lights(function () { closeWin(fd, fdFrom); }, function () { closeWin(fd, null); }, function () { fd.classList.toggle('is-max'); }));
   fdBar.appendChild(navBox); fdBar.appendChild(fdTitle); fdBar.appendChild(views); fdBar.appendChild(search);
@@ -205,18 +208,27 @@
       side.appendChild(b);
     });
   }
+  // what a search looks through: title, type, client, folder, description and credits
+  function haystack(p) {
+    return [p.name, p.type, p.client, catName(p.category_id), p.description].concat((p.credits || []).map(function (c) { return (c || []).join(' '); })).join(' ').toLowerCase();
+  }
   function renderList() {
-    var q = sIn.value.trim().toLowerCase();
-    var items = projectsIn(current).filter(function (p) { return !q || (p.name + ' ' + (p.type || '')).toLowerCase().indexOf(q) > -1; });
+    var q = sIn.value.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
+    var searching = words.length > 0;
+    fdTitle.textContent = searching ? 'Searching “' + sIn.value.trim() + '”' : catName(current);
+    // a search always looks through EVERY project, whichever folder is open
+    var items = (searching ? PROJECTS : projectsIn(current)).filter(function (p) { if (!searching) return true; var h = haystack(p); return words.every(function (w) { return h.indexOf(w) > -1; }); });
     list.textContent = ''; shown = items; sel = -1;
     fd.classList.toggle('is-list', mode === 'list');
     vIcons.setAttribute('aria-pressed', String(mode === 'icons')); vList.setAttribute('aria-pressed', String(mode === 'list'));
-    status.textContent = items.length + (items.length === 1 ? ' item' : ' items');
-    if (!items.length) { list.appendChild(el('p', 'fd__empty', q ? 'No projects match "' + sIn.value.trim() + '".' : 'This folder is empty.')); return; }
+    status.textContent = items.length + (items.length === 1 ? ' item' : ' items') + (searching ? ' found in all projects' : '');
+    side.classList.toggle('is-searching', searching);
+    if (!items.length) { list.appendChild(el('p', 'fd__empty', searching ? 'No projects match “' + sIn.value.trim() + '”.' : 'This folder is empty.')); return; }
     // inside a folder: one section. "All projects": a section per folder. Order = the dashboard's order.
     var groups = [], byType = {};
-    items.forEach(function (p) { var t = current === 'all' ? (catName(p.category_id) || 'Unsorted') : catName(current); if (!byType[t]) { byType[t] = []; groups.push(t); } byType[t].push(p); });
-    if (current === 'all') groups.sort(function (x, y) { var ix = CATS.findIndex(function (c) { return c.name === x; }), iy = CATS.findIndex(function (c) { return c.name === y; }); return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy); });
+    var byFolder = current === 'all' || searching;
+    items.forEach(function (p) { var t = byFolder ? (catName(p.category_id) || 'Unsorted') : catName(current); if (!byType[t]) { byType[t] = []; groups.push(t); } byType[t].push(p); });
+    if (byFolder) groups.sort(function (x, y) { var ix = CATS.findIndex(function (c) { return c.name === x; }), iy = CATS.findIndex(function (c) { return c.name === y; }); return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy); });
     var n = 0;
     groups.forEach(function (t) {
       var sec = el('section', 'fd__sec'); var h = el('h3', '', t); h.appendChild(el('span', '', byType[t].length + (byType[t].length === 1 ? ' item' : ' items')));
@@ -257,7 +269,15 @@
   vIcons.addEventListener('click', function () { setMode('icons'); });
   vList.addEventListener('click', function () { setMode('list'); });
   function setMode(m) { mode = m; try { localStorage.setItem('whiplash-finder-view', m); } catch (e) { /* */ } renderList(); }
-  sIn.addEventListener('input', renderList);
+  sIn.addEventListener('input', function () { renderList(); list.scrollTop = 0; });
+  // typing in the PROJECTS window's search opens the Finder on the results
+  rIn.addEventListener('input', function () {
+    var q = rIn.value; if (!q.trim()) return;
+    if (fd.hidden) openFolder('all', rootIcon); else { toFront(fd); if (current !== 'all') go('all'); }
+    sIn.value = q; rIn.value = ''; renderList(); sIn.focus(); var n = sIn.value.length; try { sIn.setSelectionRange(n, n); } catch (e) { /* */ }
+  });
+  [sIn, rIn].forEach(function (i) { i.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); i.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Escape') { if (i.value) { i.value = ''; if (i === sIn) renderList(); } else i.blur(); } }); });
+  appBtn.addEventListener('click', function () { leave('home'); });
   list.addEventListener('click', function (e) { if (!e.target.closest('.file')) select(-1); });
   function openFolder(id, from) {
     fdFrom = from || null; hist = []; histAt = -1; go(id);
